@@ -375,25 +375,27 @@
         }
 
         .app-brand {
-            gap: 9px;
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+            gap: 7px;
+            color: var(--accent-cyan);
             font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 0.4px;
             white-space: nowrap;
         }
-        .app-brand::before { content: none; }
         .app-brand span {
             display: block;
             line-height: 1;
             white-space: nowrap;
         }
         .brand-avatar {
-            width: 32px;
-            height: 32px;
-            min-width: 32px;
+            width: 48px;
+            height: 36px;
+            min-width: 48px;
             display: block;
-            object-fit: cover;
-            border-radius: 8px;
-            border: 1px solid rgba(255, 149, 0, 0.55);
-            box-shadow: 0 0 10px rgba(255, 149, 0, 0.16);
+            object-fit: contain;
         }
         
         .header-right {

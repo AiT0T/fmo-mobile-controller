@@ -67,7 +67,9 @@ test('primary controls use stable vector icons and accessible labels', () => {
     assert.match(app, /dataset\.fullscreen/);
     assert.ok(fs.existsSync(path.join(ROOT, 'www/favicon.png')));
     assert.ok(fs.existsSync(path.join(ROOT, 'www/brand-icon.png')));
-    assert.match(desktop, /class="brand app-brand"/);
+    assert.match(desktop, /class="app-brand"/);
+    assert.doesNotMatch(desktop, /class="brand app-brand"/);
+    assert.doesNotMatch(desktop, /app-brand::before/);
     assert.match(desktop, /<span>FMO CONTROLLER<\/span>/);
 });
 
