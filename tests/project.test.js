@@ -132,6 +132,18 @@ test('controller initializes even when module loading finishes after DOMContentL
     assert.match(app, /else \{\s*initializeApp\(\);\s*\}/);
 });
 
+test('hosted HTTPS controller authenticates and connects through the FNOS gateway', () => {
+    const app = read('www/js/core/app.js');
+
+    assert.match(app, /SECURE_GATEWAY_ORIGIN = 'https:\/\/fmo-device\.jzqhome\.top'/);
+    assert.match(app, /SECURE_CONTROLLER_HOST = 'fmo\.jzqhome\.top'/);
+    assert.match(app, /window\.open\('about:blank', 'fmo-gateway-login'/);
+    assert.match(app, /popup\.location\.replace\(loginUrl\)/);
+    assert.match(app, /event\.origin === SECURE_GATEWAY_ORIGIN/);
+    assert.match(app, /connectionTarget\(deviceHost\)/);
+    assert.match(app, /SECURE_GATEWAY_ORIGIN\.replace\(\/\^https:\//);
+});
+
 test('prepare-only build injects Cordova and a constrained CSP', () => {
     execFileSync(process.execPath, ['build.js', '--prepare-only'], {
         cwd: ROOT,

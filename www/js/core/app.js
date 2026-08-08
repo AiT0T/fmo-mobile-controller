@@ -9,6 +9,9 @@ import { AudioPlayer } from './audio.js';
 import { Visualizer } from '../modules/visualizer/index.js';
 import { VolumeSlider, CallsignTicker, DeviceManager, QsoManager } from '../ui/ui.js';
 
+const SECURE_GATEWAY_ORIGIN = 'https://fmo-device.jzqhome.top';
+const SECURE_CONTROLLER_HOST = 'fmo.jzqhome.top';
+
 function initializeApp() {
     // --- 应用逻辑 ---
     const ctrl = new ControlClient();
@@ -193,6 +196,48 @@ function initializeApp() {
     };
 
     let currentStationId = null;
+    const usesSecureGateway = window.location.protocol === 'https:'
+        && window.location.hostname === SECURE_CONTROLLER_HOST;
+    let secureGatewayAuthorized = false;
+
+    function connectionTarget(host) {
+        return usesSecureGateway ? SECURE_GATEWAY_ORIGIN.replace(/^https:/, 'wss:') : host;
+    }
+
+    async function ensureGatewayAuthorization() {
+        if (!usesSecureGateway || secureGatewayAuthorized) return;
+        // Open synchronously while the click still has user activation. The
+        // gateway closes this window immediately when a valid cookie exists.
+        const popup = window.open('about:blank', 'fmo-gateway-login', 'popup,width=460,height=620');
+        if (!popup) throw new Error('浏览器阻止了登录窗口，请允许本站弹出窗口后重试。');
+
+        const returnOrigin = window.location.origin;
+        const loginUrl = `${SECURE_GATEWAY_ORIGIN}/?return_origin=${encodeURIComponent(returnOrigin)}`;
+
+        await new Promise((resolve, reject) => {
+            let timeout;
+            let closedPoll;
+            const finish = error => {
+                window.clearTimeout(timeout);
+                window.clearInterval(closedPoll);
+                window.removeEventListener('message', onMessage);
+                if (error) reject(error);
+                else resolve();
+            };
+            const onMessage = event => {
+                if (event.origin === SECURE_GATEWAY_ORIGIN && event.data === 'fmo-gateway-authenticated') {
+                    secureGatewayAuthorized = true;
+                    finish();
+                }
+            };
+            window.addEventListener('message', onMessage);
+            timeout = window.setTimeout(() => finish(new Error('登录等待超时，请重新连接。')), 300000);
+            closedPoll = window.setInterval(() => {
+                if (popup.closed) finish(new Error('登录窗口已关闭，请重新连接。'));
+            }, 500);
+            popup.location.replace(loginUrl);
+        });
+    }
 
     // 设备检测与适配
     const checkDevice = () => {
@@ -258,8 +303,17 @@ function initializeApp() {
         // before any async/await operations
         player.ensureAudio();
 
-        const host = ui.inpHost.value.trim();
-        if (!host) return;
+        const deviceHost = ui.inpHost.value.trim();
+        if (!deviceHost) return;
+
+        try {
+            await ensureGatewayAuthorization();
+        } catch (error) {
+            console.error('[App] Gateway authorization failed:', error);
+            window.alert(error.message);
+            return;
+        }
+        const host = connectionTarget(deviceHost);
 
         // Disconnect all first to ensure clean state and free slots for strict ESP32 limit (2)
         if (ctrl.connected) ctrl.disconnect();
@@ -291,7 +345,7 @@ function initializeApp() {
             events.connect(host).catch(e => console.warn('[App] Events connect failed', e));
 
             // Save to history
-            deviceMgr.add(host);
+            deviceMgr.add(deviceHost);
 
         } catch (e) {
             console.error('[App] Connection Sequence Failed:', e);
@@ -331,8 +385,17 @@ function initializeApp() {
     });
 
     // 2. 播放控制
-    ui.btnPlay.addEventListener('click', () => {
-        const host = ui.inpHost.value.trim();
+    ui.btnPlay.addEventListener('click', async () => {
+        const deviceHost = ui.inpHost.value.trim();
+        if (!deviceHost) return;
+        try {
+            await ensureGatewayAuthorization();
+        } catch (error) {
+            console.error('[App] Gateway authorization failed:', error);
+            window.alert(error.message);
+            return;
+        }
+        const host = connectionTarget(deviceHost);
         if (!player.connected) {
             player.connect(host);
         } else {
