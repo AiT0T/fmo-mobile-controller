@@ -123,6 +123,15 @@ test('landing page inline script parses as JavaScript', () => {
     }
 });
 
+test('controller initializes even when module loading finishes after DOMContentLoaded', () => {
+    const app = read('www/js/core/app.js');
+
+    assert.match(app, /function initializeApp\(\)/);
+    assert.match(app, /document\.readyState === 'loading'/);
+    assert.match(app, /DOMContentLoaded', initializeApp, \{ once: true \}/);
+    assert.match(app, /else \{\s*initializeApp\(\);\s*\}/);
+});
+
 test('prepare-only build injects Cordova and a constrained CSP', () => {
     execFileSync(process.execPath, ['build.js', '--prepare-only'], {
         cwd: ROOT,

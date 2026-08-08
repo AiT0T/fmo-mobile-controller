@@ -9,7 +9,7 @@ import { AudioPlayer } from './audio.js';
 import { Visualizer } from '../modules/visualizer/index.js';
 import { VolumeSlider, CallsignTicker, DeviceManager, QsoManager } from '../ui/ui.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+function initializeApp() {
     // --- 应用逻辑 ---
     const ctrl = new ControlClient();
     const player = new AudioPlayer();
@@ -900,4 +900,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 暴露清理函数到全局（供调试使用）
     window.cleanupResources = cleanupResources;
-});
+}
+
+// ES modules may finish loading after DOMContentLoaded, especially when the
+// visualizer dependency is fetched from a CDN. Initialize immediately when
+// the document is already ready so the CONNECT controls are always wired up.
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeApp, { once: true });
+} else {
+    initializeApp();
+}
