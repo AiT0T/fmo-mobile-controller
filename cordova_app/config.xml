@@ -2,7 +2,7 @@
 <widget id="com.fmo.controller" version="3.5.0" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0" xmlns:android="http://schemas.android.com/apk/res/android">
     <name>FMO Controller</name>
     <description>FMO mobile and desktop controller.</description>
-    <author email="niufox@qq.com" href="https://github.com/niufox/fmo-mobile-controller">FMO Team</author>
+    <author href="https://github.com/AiT0T/fmo-mobile-controller">BA8AKA</author>
     <content src="index.html" />
 
     <!-- Dynamic LAN hosts are required for personal ESP32 devices. -->

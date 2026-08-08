@@ -9,7 +9,10 @@ import { AudioPlayer } from './audio.js';
 import { Visualizer } from '../modules/visualizer/index.js';
 import { VolumeSlider, CallsignTicker, DeviceManager, QsoManager } from '../ui/ui.js';
 
-document.addEventListener('DOMContentLoaded', () => {
+const SECURE_GATEWAY_ORIGIN = 'https://fmo-device.jzqhome.top';
+const SECURE_CONTROLLER_HOST = 'fmo.jzqhome.top';
+
+function initializeApp() {
     // --- 应用逻辑 ---
     const ctrl = new ControlClient();
     const player = new AudioPlayer();
@@ -193,6 +196,48 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     let currentStationId = null;
+    const usesSecureGateway = window.location.protocol === 'https:'
+        && window.location.hostname === SECURE_CONTROLLER_HOST;
+    let secureGatewayAuthorized = false;
+
+    function connectionTarget(host) {
+        return usesSecureGateway ? SECURE_GATEWAY_ORIGIN.replace(/^https:/, 'wss:') : host;
+    }
+
+    async function ensureGatewayAuthorization() {
+        if (!usesSecureGateway || secureGatewayAuthorized) return;
+        // Open synchronously while the click still has user activation. The
+        // gateway closes this window immediately when a valid cookie exists.
+        const popup = window.open('about:blank', 'fmo-gateway-login', 'popup,width=460,height=620');
+        if (!popup) throw new Error('浏览器阻止了登录窗口，请允许本站弹出窗口后重试。');
+
+        const returnOrigin = window.location.origin;
+        const loginUrl = `${SECURE_GATEWAY_ORIGIN}/?return_origin=${encodeURIComponent(returnOrigin)}`;
+
+        await new Promise((resolve, reject) => {
+            let timeout;
+            let closedPoll;
+            const finish = error => {
+                window.clearTimeout(timeout);
+                window.clearInterval(closedPoll);
+                window.removeEventListener('message', onMessage);
+                if (error) reject(error);
+                else resolve();
+            };
+            const onMessage = event => {
+                if (event.origin === SECURE_GATEWAY_ORIGIN && event.data === 'fmo-gateway-authenticated') {
+                    secureGatewayAuthorized = true;
+                    finish();
+                }
+            };
+            window.addEventListener('message', onMessage);
+            timeout = window.setTimeout(() => finish(new Error('登录等待超时，请重新连接。')), 300000);
+            closedPoll = window.setInterval(() => {
+                if (popup.closed) finish(new Error('登录窗口已关闭，请重新连接。'));
+            }, 500);
+            popup.location.replace(loginUrl);
+        });
+    }
 
     // 设备检测与适配
     const checkDevice = () => {
@@ -244,7 +289,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 0.1 设置开关
     ui.btnSettingsToggle.addEventListener('click', () => {
-        ui.settingsArea.classList.toggle('open');
+        const isOpen = ui.settingsArea.classList.toggle('open');
+        ui.btnSettingsToggle.setAttribute('aria-expanded', String(isOpen));
+        ui.btnSettingsToggle.setAttribute('aria-label', isOpen ? '关闭设置' : '打开设置');
+        ui.btnSettingsToggle.title = isOpen ? '关闭设置' : '打开设置';
     });
 
 
@@ -255,8 +303,17 @@ document.addEventListener('DOMContentLoaded', () => {
         // before any async/await operations
         player.ensureAudio();
 
-        const host = ui.inpHost.value.trim();
-        if (!host) return;
+        const deviceHost = ui.inpHost.value.trim();
+        if (!deviceHost) return;
+
+        try {
+            await ensureGatewayAuthorization();
+        } catch (error) {
+            console.error('[App] Gateway authorization failed:', error);
+            window.alert(error.message);
+            return;
+        }
+        const host = connectionTarget(deviceHost);
 
         // Disconnect all first to ensure clean state and free slots for strict ESP32 limit (2)
         if (ctrl.connected) ctrl.disconnect();
@@ -288,7 +345,7 @@ document.addEventListener('DOMContentLoaded', () => {
             events.connect(host).catch(e => console.warn('[App] Events connect failed', e));
 
             // Save to history
-            deviceMgr.add(host);
+            deviceMgr.add(deviceHost);
 
         } catch (e) {
             console.error('[App] Connection Sequence Failed:', e);
@@ -328,8 +385,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // 2. 播放控制
-    ui.btnPlay.addEventListener('click', () => {
-        const host = ui.inpHost.value.trim();
+    ui.btnPlay.addEventListener('click', async () => {
+        const deviceHost = ui.inpHost.value.trim();
+        if (!deviceHost) return;
+        try {
+            await ensureGatewayAuthorization();
+        } catch (error) {
+            console.error('[App] Gateway authorization failed:', error);
+            window.alert(error.message);
+            return;
+        }
+        const host = connectionTarget(deviceHost);
         if (!player.connected) {
             player.connect(host);
         } else {
@@ -395,26 +461,39 @@ document.addEventListener('DOMContentLoaded', () => {
     // 最大化按钮逻辑
     const btnMaximize = document.getElementById('btn-maximize');
     if (btnMaximize) {
-        btnMaximize.addEventListener('click', () => {
+        const getFullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+        const updateFullscreenButton = () => {
+            const isFullscreen = Boolean(getFullscreenElement());
+            const label = isFullscreen ? '退出全屏' : '进入全屏';
+            btnMaximize.dataset.fullscreen = String(isFullscreen);
+            btnMaximize.setAttribute('aria-pressed', String(isFullscreen));
+            btnMaximize.setAttribute('aria-label', label);
+            btnMaximize.title = label;
+        };
+
+        btnMaximize.addEventListener('click', async () => {
             const elem = document.documentElement;
-            if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.msFullscreenElement) {
-                if (elem.requestFullscreen) {
-                    elem.requestFullscreen();
-                } else if (elem.webkitRequestFullscreen) { /* Safari */
-                    elem.webkitRequestFullscreen();
-                } else if (elem.msRequestFullscreen) { /* IE11 */
-                    elem.msRequestFullscreen();
+            try {
+                if (!getFullscreenElement()) {
+                    if (elem.requestFullscreen) {
+                        await elem.requestFullscreen();
+                    } else if (elem.webkitRequestFullscreen) {
+                        elem.webkitRequestFullscreen();
+                    }
                 }
-            } else {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen();
-                } else if (document.webkitExitFullscreen) { /* Safari */
+                else if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
                     document.webkitExitFullscreen();
-                } else if (document.msExitFullscreen) { /* IE11 */
-                    document.msExitFullscreen();
                 }
+            } catch (error) {
+                console.warn('[Fullscreen] Request failed:', error);
             }
         });
+
+        document.addEventListener('fullscreenchange', updateFullscreenButton);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+        updateFullscreenButton();
     }
 
     // 5. 录音控制：开始/停止录音，导出为 WAV
@@ -807,9 +886,16 @@ document.addEventListener('DOMContentLoaded', () => {
     let eggTimer = null;
     const statusIndicators = document.querySelector('.status-indicators');
     const creditsModal = document.getElementById('credits-modal');
+    const btnCreditsOpen = document.getElementById('btn-credits-open');
     const btnCreditsClose = document.getElementById('btn-credits-close');
 
-    if (statusIndicators && creditsModal && btnCreditsClose) {
+    if (creditsModal && btnCreditsClose) {
+        const showCredits = () => creditsModal.classList.add('show');
+        const hideCredits = () => creditsModal.classList.remove('show');
+
+        if (btnCreditsOpen) btnCreditsOpen.addEventListener('click', showCredits);
+
+        if (statusIndicators) {
         statusIndicators.addEventListener('click', (e) => {
             if (eggClicks === 0) {
                 // 第一次点击，启动计时器
@@ -825,19 +911,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 // 触发彩蛋
                 if (eggTimer) clearTimeout(eggTimer);
                 eggClicks = 0;
-                creditsModal.classList.add('show');
+                showCredits();
             }
         });
+        }
 
-        btnCreditsClose.addEventListener('click', () => {
-            creditsModal.classList.remove('show');
-        });
+        btnCreditsClose.addEventListener('click', hideCredits);
 
         // 点击遮罩关闭
         creditsModal.addEventListener('click', (e) => {
             if (e.target === creditsModal) {
-                creditsModal.classList.remove('show');
+                hideCredits();
             }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && creditsModal.classList.contains('show')) hideCredits();
         });
     }
 
@@ -874,4 +963,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 暴露清理函数到全局（供调试使用）
     window.cleanupResources = cleanupResources;
-});
+}
+
+// ES modules may finish loading after DOMContentLoaded, especially when the
+// visualizer dependency is fetched from a CDN. Initialize immediately when
+// the document is already ready so the CONNECT controls are always wired up.
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initializeApp, { once: true });
+} else {
+    initializeApp();
+}

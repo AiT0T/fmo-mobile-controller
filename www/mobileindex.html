@@ -7,6 +7,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="format-detection" content="telephone=no">
     <title>FMO Mobile</title>
+    <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
     <style>
         * {
             margin: 0;
@@ -24,20 +25,19 @@
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
             overflow: hidden;
+            width: 100%;
+            max-width: 100%;
         }
 
         .container {
             max-width: 600px;
+            width: 100%;
+            min-width: 0;
             margin: 0 auto;
             height: 100%;
             display: flex;
             flex-direction: column;
             gap: 10px;
-        }
-
-        .container {
-            max-width: 600px;
-            margin: 0 auto;
         }
 
         .header {
@@ -79,6 +79,7 @@
 
         .input-group {
             flex: 1;
+            min-width: 0;
             display: flex;
             gap: 8px;
             margin-bottom: 0;
@@ -203,6 +204,7 @@
             gap: 8px;
             margin-bottom: 8px;
         }
+        .status-row > * { min-width: 0; }
 
         .current-station-section {
             flex: 1;
@@ -387,6 +389,11 @@
             flex-shrink: 0;
             cursor: pointer;
             transition: all 0.2s;
+            border: 0;
+            color: inherit;
+            font: inherit;
+            text-align: left;
+            width: 100%;
         }
 
         .stations-section:active {
@@ -394,7 +401,7 @@
             transform: scale(0.98);
         }
 
-        .stations-section h2 {
+        .stations-section-title {
             font-size: 13px;
             font-weight: 600;
             color: rgba(255, 255, 255, 0.6);
@@ -406,14 +413,18 @@
             justify-content: space-between;
         }
 
-        .stations-section h2::after {
-            content: '▲';
-            font-size: 10px;
+        .stations-section-title::after {
+            content: '';
+            width: 7px;
+            height: 7px;
+            border-top: 2px solid currentColor;
+            border-left: 2px solid currentColor;
+            transform: rotate(45deg);
             transition: transform 0.3s;
         }
 
-        .stations-section.open h2::after {
-            transform: rotate(180deg);
+        .stations-section.open .stations-section-title::after {
+            transform: rotate(225deg);
         }
 
         .station-list {
@@ -645,6 +656,29 @@
             transform: scale(0.95);
         }
 
+        .station-modal-close svg {
+            width: 18px;
+            height: 18px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+        }
+
+        button:focus-visible,
+        input:focus-visible {
+            outline: 2px solid #00d4ff;
+            outline-offset: 2px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
         .station-list-modal {
             flex: 1;
             overflow-y: auto;
@@ -690,11 +724,11 @@
         <div class="connection-section" id="connection-section">
             <div class="connection-top-row">
                 <div class="input-group">
-                    <input type="text" id="host-input" placeholder="输入设备IP地址" value="">
-                    <button id="connect-btn" class="btn">连接</button>
+                    <input type="text" id="host-input" placeholder="输入设备IP地址" aria-label="FMO 设备 IP 地址" value="">
+                    <button type="button" id="connect-btn" class="btn" title="连接设备">连接</button>
                 </div>
                 
-                <div class="status-indicators">
+                <div class="status-indicators" role="status" aria-label="控制、音频和事件连接状态">
                     <div class="status-item">
                         <span>C</span>
                         <div class="status-dot" id="control-status"></div>
@@ -747,16 +781,16 @@
             </div>
         </div>
 
-        <div class="stations-section" id="stations-section">
-            <h2>台站列表</h2>
-        </div>
+        <button type="button" class="stations-section" id="stations-section" aria-haspopup="dialog" aria-expanded="false">
+            <span class="stations-section-title">台站列表</span>
+        </button>
     </div>
 
-    <div class="station-modal-overlay" id="station-modal">
+    <div class="station-modal-overlay" id="station-modal" role="dialog" aria-modal="true" aria-labelledby="mobile-station-modal-title">
         <div class="station-modal-content">
             <div class="station-modal-header">
-                <div class="station-modal-title">台站列表</div>
-                <button class="station-modal-close" id="station-modal-close">×</button>
+                <div class="station-modal-title" id="mobile-station-modal-title">台站列表</div>
+                <button type="button" class="station-modal-close" id="station-modal-close" title="关闭台站列表" aria-label="关闭台站列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
             </div>
             <div class="station-list-modal" id="station-list-modal">
                 <div class="empty-state">请先连接设备</div>
@@ -824,6 +858,11 @@
                 });
                 this.stationModal.addEventListener('click', (e) => {
                     if (e.target === this.stationModal) {
+                        this.closeStationModal();
+                    }
+                });
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && this.stationModal.classList.contains('active')) {
                         this.closeStationModal();
                     }
                 });
@@ -978,11 +1017,15 @@
             openStationModal() {
                 this.stationModal.classList.add('active');
                 this.stationsSection.classList.add('open');
+                this.stationsSection.setAttribute('aria-expanded', 'true');
+                this.stationModalClose.focus();
             }
 
             closeStationModal() {
                 this.stationModal.classList.remove('active');
                 this.stationsSection.classList.remove('open');
+                this.stationsSection.setAttribute('aria-expanded', 'false');
+                this.stationsSection.focus();
             }
 
             async toggleConnection() {

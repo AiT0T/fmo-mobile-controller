@@ -5,6 +5,22 @@
 
 import { Utils } from '../utils/utils.js';
 
+function createSvgIcon(pathData, { filled = false, viewBox = '0 0 24 24' } = {}) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', viewBox);
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.setAttribute('fill', filled ? 'currentColor' : 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathData);
+    svg.appendChild(path);
+    return svg;
+}
+
 /** 音量条控制器 */
 export class VolumeSlider {
     constructor(container, player) {
@@ -133,14 +149,16 @@ export class VolumeSlider {
 
     updateLocalMuteUI(enabled) {
         if (!this.localMuteBtn) return;
+        this.localMuteBtn.classList.toggle('active', enabled);
+        this.localMuteBtn.classList.toggle('inactive', !enabled);
         if (enabled) {
-            this.localMuteBtn.className = 'local-mute-toggle active';
-            // Muted icon (Red)
-            this.localMuteBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73 4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>';
+            this.localMuteBtn.setAttribute('aria-pressed', 'true');
+            this.localMuteBtn.setAttribute('aria-label', '关闭本地静音，恢复声音');
+            this.localMuteBtn.title = '关闭本地静音（恢复声音）';
         } else {
-            this.localMuteBtn.className = 'local-mute-toggle inactive';
-            // Play icon (Green)
-            this.localMuteBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+            this.localMuteBtn.setAttribute('aria-pressed', 'false');
+            this.localMuteBtn.setAttribute('aria-label', '开启本地静音');
+            this.localMuteBtn.title = '开启本地静音';
         }
     }
 
@@ -210,7 +228,10 @@ export class CallsignTicker {
         // 创建星星元素
         const starEl = document.createElement('div');
         starEl.className = isLogged ? 'star-icon solid' : 'star-icon hollow';
-        starEl.innerHTML = isLogged ? '★' : '☆';
+        starEl.appendChild(createSvgIcon(
+            'm12 3 2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 17.2l-5.56 2.92 1.06-6.2L3 9.53l6.22-.9L12 3Z',
+            { filled: isLogged }
+        ));
         
         // 创建内容容器 (Row)
         const rowEl = document.createElement('div');
@@ -325,10 +346,12 @@ export class DeviceManager {
             if (currentIp === ip) tag.classList.add('active');
             
             const label = document.createTextNode(String(ip));
-            const delBtn = document.createElement('span');
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
             delBtn.className = 'device-del';
             delBtn.title = '删除';
-            delBtn.textContent = '✕';
+            delBtn.setAttribute('aria-label', `删除设备 ${ip}`);
+            delBtn.appendChild(createSvgIcon('m7 7 10 10M17 7 7 17'));
             tag.append(label, delBtn);
             
             tag.onclick = () => {
@@ -489,6 +512,9 @@ export class QsoManager {
     updateCount(count) {
         if (this.countEl) {
             this.countEl.textContent = count;
+        }
+        if (this.badge) {
+            this.badge.setAttribute('aria-label', `打开 QSO 日志，已通联 ${count} 条`);
         }
     }
 
