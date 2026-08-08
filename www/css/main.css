@@ -373,6 +373,28 @@
             font-size: 14px;
             font-weight: 900;
         }
+
+        .app-brand {
+            gap: 9px;
+            font-size: 1rem;
+            white-space: nowrap;
+        }
+        .app-brand::before { content: none; }
+        .app-brand span {
+            display: block;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .brand-avatar {
+            width: 32px;
+            height: 32px;
+            min-width: 32px;
+            display: block;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 149, 0, 0.55);
+            box-shadow: 0 0 10px rgba(255, 149, 0, 0.16);
+        }
         
         .header-right {
             display: flex;

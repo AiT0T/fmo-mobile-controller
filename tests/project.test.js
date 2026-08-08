@@ -65,7 +65,10 @@ test('primary controls use stable vector icons and accessible labels', () => {
     assert.match(desktop, /id="btn-theme"[^>]+aria-label=/);
     assert.match(app, /fullscreenchange/);
     assert.match(app, /dataset\.fullscreen/);
-    assert.ok(fs.existsSync(path.join(ROOT, 'www/favicon.svg')));
+    assert.ok(fs.existsSync(path.join(ROOT, 'www/favicon.png')));
+    assert.ok(fs.existsSync(path.join(ROOT, 'www/brand-icon.png')));
+    assert.match(desktop, /class="brand app-brand"/);
+    assert.match(desktop, /<span>FMO CONTROLLER<\/span>/);
 });
 
 test('maintainer and original attribution stay distinct', () => {
