@@ -1004,11 +1004,11 @@
                 this.connectBtn.textContent = '连接中...';
 
                 try {
-                    await Promise.all([
-                        this.ctrl.connect(host),
-                        this.player.connect(host),
-                        this.events.connect(host)
-                    ]);
+                    // ESP32 在多个 WebSocket 同时握手时容易拒绝连接，按控制、音频、
+                    // 事件的顺序建立连接，和桌面端保持一致。
+                    await this.ctrl.connect(host);
+                    await this.player.connect(host);
+                    await this.events.connect(host);
 
                     this.connected = true;
                     this.connectBtn.textContent = '断开';
@@ -1023,6 +1023,12 @@
                     this.connectionSection.style.display = 'none';
                 } catch (error) {
                     console.error('连接失败:', error);
+                    this.ctrl.disconnect();
+                    this.player.disconnect();
+                    this.events.disconnect();
+                    this.connected = false;
+                    this.connectBtn.textContent = '连接';
+                    this.connectBtn.classList.remove('connected');
                     alert('连接失败: ' + error.message);
                     this.updateStatus('control', false);
                     this.updateStatus('audio', false);
@@ -1071,7 +1077,7 @@
             }
 
             handleStationList(stations) {
-                this.stations = stations;
+                this.stations = Array.isArray(stations) ? stations : [];
                 this.renderStationList();
             }
 
@@ -1122,32 +1128,44 @@
             }
 
             renderStationList() {
+                this.stationListModal.replaceChildren();
+
                 if (this.stations.length === 0) {
-                    this.stationListModal.innerHTML = '<div class="loading">加载中</div>';
+                    const loading = document.createElement('div');
+                    loading.className = 'loading';
+                    loading.textContent = '加载中';
+                    this.stationListModal.appendChild(loading);
                     return;
                 }
 
-                this.stationListModal.innerHTML = this.stations.map(station => {
+                this.stations.forEach(station => {
                     const isActive = station.uid === this.currentStationId;
                     const isSpeaking = this.speakingCallsign === station.name;
-                    
-                    return `
-                        <div class="station-item ${isActive ? 'active' : ''} ${isSpeaking ? 'speaking' : ''}" 
-                             data-uid="${station.uid}">
-                            <div class="station-info">
-                                <div class="station-indicator"></div>
-                                <div class="station-name">${station.name || 'Station ' + station.uid}</div>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
 
-                this.stationListModal.querySelectorAll('.station-item').forEach(item => {
+                    const item = document.createElement('div');
+                    item.className = 'station-item';
+                    item.classList.toggle('active', isActive);
+                    item.classList.toggle('speaking', isSpeaking);
+
+                    const info = document.createElement('div');
+                    info.className = 'station-info';
+
+                    const indicator = document.createElement('div');
+                    indicator.className = 'station-indicator';
+
+                    const name = document.createElement('div');
+                    name.className = 'station-name';
+                    name.textContent = station.name || `Station ${station.uid}`;
+
+                    info.append(indicator, name);
+                    item.appendChild(info);
                     item.addEventListener('click', () => {
-                        const stationId = parseInt(item.dataset.uid);
-                        this.switchStation(stationId);
+                        const stationId = Number.parseInt(String(station.uid), 10);
+                        if (Number.isInteger(stationId)) this.switchStation(stationId);
                         this.closeStationModal();
                     });
+
+                    this.stationListModal.appendChild(item);
                 });
             }
 
@@ -1165,7 +1183,7 @@
             }
 
             saveDeviceHistory(host) {
-                let history = JSON.parse(localStorage.getItem('fmo_device_history') || '[]');
+                let history = this.getDeviceHistory();
                 history = history.filter(h => h !== host);
                 history.unshift(host);
                 history = history.slice(0, 5);
@@ -1174,7 +1192,7 @@
             }
 
             loadDeviceHistory() {
-                const history = JSON.parse(localStorage.getItem('fmo_device_history') || '[]');
+                const history = this.getDeviceHistory();
                 if (history.length > 0) {
                     this.hostInput.value = history[0];
                     this.renderDeviceHistory();
@@ -1182,23 +1200,39 @@
             }
 
             renderDeviceHistory() {
-                const history = JSON.parse(localStorage.getItem('fmo_device_history') || '[]');
+                const history = this.getDeviceHistory();
                 
                 // Always display block to reserve space
                 this.deviceHistory.style.display = 'block';
                 
+                this.historyList.replaceChildren();
+
                 if (history.length > 0) {
-                    this.historyList.innerHTML = history.map(host => 
-                        `<div class="history-item" data-host="${host}">${host}</div>`
-                    ).join('');
-                    
-                    this.historyList.querySelectorAll('.history-item').forEach(item => {
+                    history.forEach(host => {
+                        const item = document.createElement('div');
+                        item.className = 'history-item';
+                        item.textContent = String(host);
                         item.addEventListener('click', () => {
-                            this.hostInput.value = item.dataset.host;
+                            this.hostInput.value = String(host);
                         });
+                        this.historyList.appendChild(item);
                     });
                 } else {
-                    this.historyList.innerHTML = '<div style="color:rgba(255,255,255,0.2); font-size:12px; text-align:center; padding:10px;">无历史记录</div>';
+                    const empty = document.createElement('div');
+                    empty.style.cssText = 'color:rgba(255,255,255,0.2); font-size:12px; text-align:center; padding:10px;';
+                    empty.textContent = '无历史记录';
+                    this.historyList.appendChild(empty);
+                }
+            }
+
+            getDeviceHistory() {
+                try {
+                    const stored = JSON.parse(localStorage.getItem('fmo_device_history') || '[]');
+                    return Array.isArray(stored) ? stored.map(String) : [];
+                } catch (error) {
+                    console.warn('设备历史记录已损坏，已重置。', error);
+                    localStorage.removeItem('fmo_device_history');
+                    return [];
                 }
             }
         }

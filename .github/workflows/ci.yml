@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check build.js
+          node --check preview.js
+          node --check www/js/core/connectionManager.js
+          node --check www/js/core/network.js
+          node --check www/js/ui/map.js
+          node --check www/js/ui/ui.js
+      - name: Run project checks
+        run: node --test tests/project.test.js

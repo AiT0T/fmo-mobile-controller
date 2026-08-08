@@ -279,7 +279,8 @@ export class DeviceManager {
     load() {
         try {
             const saved = localStorage.getItem(this.storageKey);
-            this.devices = saved ? JSON.parse(saved) : [];
+            const parsed = saved ? JSON.parse(saved) : [];
+            this.devices = Array.isArray(parsed) ? parsed.map(String) : [];
         } catch (e) {
             this.devices = [];
         }
@@ -313,7 +314,7 @@ export class DeviceManager {
     render() {
         const container = document.getElementById('device-history');
         if (!container) return;
-        container.innerHTML = '';
+        container.replaceChildren();
         
         const inpHost = document.getElementById('inp-host');
         const currentIp = inpHost ? inpHost.value : '';
@@ -323,10 +324,12 @@ export class DeviceManager {
             tag.className = 'device-tag';
             if (currentIp === ip) tag.classList.add('active');
             
-            tag.innerHTML = `
-                ${ip}
-                <span class="device-del" title="删除">✕</span>
-            `;
+            const label = document.createTextNode(String(ip));
+            const delBtn = document.createElement('span');
+            delBtn.className = 'device-del';
+            delBtn.title = '删除';
+            delBtn.textContent = '✕';
+            tag.append(label, delBtn);
             
             tag.onclick = () => {
                 if (inpHost) inpHost.value = ip;
@@ -336,7 +339,6 @@ export class DeviceManager {
                 if (btnConnect) btnConnect.click();
             };
             
-            const delBtn = tag.querySelector('.device-del');
             delBtn.onclick = (e) => this.remove(ip, e);
             
             container.appendChild(tag);
@@ -426,7 +428,7 @@ export class QsoManager {
         // Handle WS messages
         this.client.on('qsoMessage', (msg) => {
             if (msg.subType === 'getListResponse') {
-                const list = msg.data.list || [];
+                const list = Array.isArray(msg.data.list) ? msg.data.list : [];
                 const respPage = (msg.data.page !== undefined && msg.data.page !== null) ? msg.data.page : this.expectedPage;
                 if (!this.fetchingAll || respPage !== this.expectedPage) return;
 
@@ -522,7 +524,7 @@ export class QsoManager {
                 this.mapFrame.contentWindow.postMessage({
                     type: 'LOCATE_GRID',
                     grid: grid
-                }, '*');
+                }, this.getMapTargetOrigin());
             }, 100);
         }
     }
@@ -533,7 +535,7 @@ export class QsoManager {
             this.mapFrame.contentWindow.postMessage({
                 type: 'DISPLAY_ALL_QSOS',
                 grids: grids
-            }, '*');
+            }, this.getMapTargetOrigin());
         }
     }
 
@@ -544,7 +546,18 @@ export class QsoManager {
                 type: 'HIGHLIGHT_QSO',
                 grid: grid,
                 callsign: callsign
-            }, '*');
+            }, this.getMapTargetOrigin());
+        }
+    }
+
+    getMapTargetOrigin() {
+        try {
+            const frameUrl = new URL(this.mapFrame.src, window.location.href);
+            return frameUrl.origin === 'null' ? '*' : frameUrl.origin;
+        } catch (error) {
+            return window.location.origin && window.location.origin !== 'null'
+                ? window.location.origin
+                : '*';
         }
     }
 
@@ -578,7 +591,7 @@ export class QsoManager {
     renderList(list) {
         if (!this.listEl) return;
         
-        if (!list || list.length === 0) {
+        if (!Array.isArray(list) || list.length === 0) {
             this.listEl.innerHTML = '<div style="padding: 20px; text-align: center; color: #666; font-size: 0.8rem;">No logs</div>';
             return;
         }
@@ -586,22 +599,40 @@ export class QsoManager {
         // 更新缓存
         this.qsos = new Set(list.map(item => item.toCallsign));
 
-        this.listEl.innerHTML = list.map((item, index) => {
+        this.listEl.replaceChildren();
+
+        list.forEach(item => {
             const call = item.toCallsign || 'UNKNOWN';
             const grid = item.grid || '-';
             const ts = this.formatDate(item.timestamp);
 
-            return `
-        <div class="qso-item" data-grid="${grid}" tabindex="0" role="button" aria-label="QSO Record: ${call}, Grid: ${grid}">
-            <div class="qso-main">
-                <div class="qso-call" title="${call}">${call}</div>
-                <div class="qso-time">${ts}</div>
-            </div>
-            <div class="qso-sub">
-                <div class="qso-grid">${grid}</div>
-            </div>
-        </div>
-        `;
-        }).join('');
+            const row = document.createElement('div');
+            row.className = 'qso-item';
+            row.dataset.grid = String(grid);
+            row.tabIndex = 0;
+            row.setAttribute('role', 'button');
+            row.setAttribute('aria-label', `QSO Record: ${call}, Grid: ${grid}`);
+
+            const main = document.createElement('div');
+            main.className = 'qso-main';
+            const callEl = document.createElement('div');
+            callEl.className = 'qso-call';
+            callEl.title = String(call);
+            callEl.textContent = String(call);
+            const timeEl = document.createElement('div');
+            timeEl.className = 'qso-time';
+            timeEl.textContent = ts;
+            main.append(callEl, timeEl);
+
+            const sub = document.createElement('div');
+            sub.className = 'qso-sub';
+            const gridEl = document.createElement('div');
+            gridEl.className = 'qso-grid';
+            gridEl.textContent = String(grid);
+            sub.appendChild(gridEl);
+
+            row.append(main, sub);
+            this.listEl.appendChild(row);
+        });
     }
 }

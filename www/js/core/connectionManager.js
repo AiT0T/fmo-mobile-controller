@@ -6,8 +6,11 @@
  */
 class ConnectionManager {
     constructor() {
-        // Strict per-interface limits
-        this.maxPerType = 2; 
+        // ESP32 has a small global WebSocket budget. Keep one spare connection
+        // and also prevent a single endpoint type from consuming every slot.
+        this.maxTotal = 4;
+        this.maxPerType = 2;
+        this.handshakeDelayMs = 200;
         this.activeCounts = { ws: 0, events: 0, audio: 0 };
         
         this.connectionQueue = [];
@@ -37,14 +40,6 @@ class ConnectionManager {
             type = 'ws';
         }
 
-        // First check limit immediately (including queued requests of same type to prevent race condition)
-        // We need to count queued requests for this type too
-        const queuedCount = this.connectionQueue.filter(q => q.type === type).length;
-        
-        if (this.activeCounts[type] + queuedCount >= this.maxPerType) {
-            console.warn(`[ConnectionManager] Connection limit reached for ${type} (${this.activeCounts[type]} active + ${queuedCount} queued). Waiting...`);
-        }
-
         // Add to queue
         return new Promise((resolve, reject) => {
             const requestId = Date.now().toString(36) + Math.random().toString(36).substr(2);
@@ -57,22 +52,13 @@ class ConnectionManager {
         if (this.processingQueue) return;
         this.processingQueue = true;
 
-        // Iterate queue to find processable requests
-        // We can't just shift the first one if it's blocked but others aren't.
-        // But to maintain order, usually we block. However, since these are independent interfaces,
-        // we should skip blocked types and process available ones.
-        
-        const unfulfilled = [];
-        
-        while (this.connectionQueue.length > 0) {
-            const request = this.connectionQueue.shift();
-            const { resolve, reject, requestId, type } = request;
+        while (this.connectionQueue.length > 0 && this.getActiveTotal() < this.maxTotal) {
+            const nextIndex = this.connectionQueue.findIndex(
+                request => this.activeCounts[request.type] < this.maxPerType
+            );
+            if (nextIndex === -1) break;
 
-            if (this.activeCounts[type] >= this.maxPerType) {
-                // This type is full, keep in queue (push to temp array)
-                unfulfilled.push(request);
-                continue;
-            }
+            const [{ resolve, requestId, type }] = this.connectionQueue.splice(nextIndex, 1);
 
             // Grant slot
             this.activeCounts[type]++;
@@ -87,26 +73,21 @@ class ConnectionManager {
             this.reservationTimeouts.set(requestId, timeoutId);
             this.reservationTypes.set(requestId, type);
 
-            resolve(requestId); 
+            resolve(requestId);
+
+            // Serialize handshakes instead of releasing several sockets in the
+            // same event-loop tick. The reservation count remains active while
+            // the caller creates and tracks its WebSocket.
+            if (this.connectionQueue.length > 0 && this.getActiveTotal() < this.maxTotal) {
+                await new Promise(resolveDelay => setTimeout(resolveDelay, this.handshakeDelayMs));
+            }
         }
-        
-        // Put back unfulfilled requests
-        this.connectionQueue = unfulfilled.concat(this.connectionQueue); // Preserve order? actually unfulfilled were at front.
-        // Wait, shifting modifies original array. 
-        // Logic: 
-        // queue: [A(blocked), B(ready)]
-        // 1. shift A. blocked. unfulfilled=[A].
-        // 2. shift B. ready. process B.
-        // queue empty.
-        // queue = unfulfilled (A).
-        // This effectively reorders B before A, which is fine for different types.
-        
-        // Correct logic for re-assigning:
-        // this.connectionQueue is now empty (due to while loop).
-        // assign unfulfilled back to it.
-        this.connectionQueue = unfulfilled;
 
         this.processingQueue = false;
+    }
+
+    getActiveTotal() {
+        return Object.values(this.activeCounts).reduce((total, count) => total + count, 0);
     }
 
     /**
@@ -204,6 +185,8 @@ class ConnectionManager {
     getStatus() {
         return {
             activeCounts: this.activeCounts,
+            activeTotal: this.getActiveTotal(),
+            maxTotal: this.maxTotal,
             maxPerType: this.maxPerType,
             queueLength: this.connectionQueue.length
         };

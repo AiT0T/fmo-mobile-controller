@@ -707,7 +707,7 @@ export class DiscoveryManager extends EventEmitter {
         }
         
         this.listEl.style.display = 'flex';
-        this.listEl.innerHTML = '';
+        this.listEl.replaceChildren();
         
         // 添加标题
         const header = document.createElement('div');
@@ -726,9 +726,15 @@ export class DiscoveryManager extends EventEmitter {
             const name = service.name || service.ip;
             const ip = service.ip;
             
-            tag.innerHTML = `
-                <span style="color:var(--accent-magenta)">●</span> ${name} <small style="color:#666">(${ip})</small>
-            `;
+            const status = document.createElement('span');
+            status.style.color = 'var(--accent-magenta)';
+            status.textContent = '●';
+
+            const label = document.createTextNode(` ${name} `);
+            const address = document.createElement('small');
+            address.style.color = '#666';
+            address.textContent = `(${ip})`;
+            tag.append(status, label, address);
             
             tag.onclick = () => {
                 document.getElementById('inp-host').value = ip;

@@ -1,17 +1,20 @@
 {
   "name": "com.fmo.controller",
-  "displayName": "FmoController",
-  "version": "1.0.0",
-  "description": "A sample Apache Cordova application that responds to the deviceready event.",
+  "displayName": "FMO Controller",
+  "version": "3.5.0",
+  "private": true,
+  "description": "Personal mobile and desktop controller for FMO devices.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "prepare:www": "node ../build.js --prepare-only",
+    "build:android": "node ../build.js",
+    "test": "node --test ../tests/project.test.js"
   },
   "keywords": [
     "ecosystem:cordova"
   ],
-  "author": "Apache Cordova Team",
-  "license": "Apache-2.0",
+  "author": "FMO Team",
+  "license": "UNLICENSED",
   "devDependencies": {
     "cordova-android": "^14.0.1",
     "cordova-plugin-add-swift-support": "^2.0.2",

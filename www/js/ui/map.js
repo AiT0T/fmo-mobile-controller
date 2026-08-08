@@ -10,9 +10,43 @@ let qsoRectanglesLayer = null;
 let highlightedMarker = null;
 let gridLocationCache = new Map();
 
+function getParentTargetOrigin() {
+    return window.location.origin && window.location.origin !== 'null'
+        ? window.location.origin
+        : '*';
+}
+
+function isTrustedParentMessage(event) {
+    if (event.source !== window.parent) return false;
+    return window.location.origin === 'null' || event.origin === window.location.origin;
+}
+
+function createPopupContent(callsign, grid = null) {
+    const wrapper = document.createElement('div');
+    wrapper.style.minWidth = '120px';
+
+    const title = document.createElement('div');
+    title.style.cssText = 'font-size:16px; font-weight:bold; color:#4dabf7; margin-bottom:5px; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:3px;';
+    title.textContent = String(callsign);
+    wrapper.appendChild(title);
+
+    if (grid !== null) {
+        const gridRow = document.createElement('div');
+        gridRow.style.cssText = 'font-size:12px; color:#e0e0e0; margin-bottom:3px;';
+        const label = document.createElement('strong');
+        label.textContent = 'Grid:';
+        gridRow.append(label, document.createTextNode(` ${grid}`));
+        wrapper.appendChild(gridRow);
+    }
+
+    return wrapper;
+}
+
 // 网格解码算法 (6字符标准)
 function maidenheadDecode(grid) {
-    if (!grid || grid.length < 4 || grid.length > 6) return null;
+    if (typeof grid !== 'string') return null;
+    grid = grid.trim();
+    if (grid.length < 4 || grid.length > 6) return null;
 
     grid = grid.toUpperCase();
 
@@ -120,15 +154,16 @@ function initMap() {
         console.log('Leaflet map initialized');
 
         window.addEventListener('message', function(event) {
+            if (!isTrustedParentMessage(event)) return;
             const msg = event.data;
             // console.log('Received message:', msg);
-            if (msg && msg.type === 'LOCATE_GRID' && msg.grid) {
+            if (msg && msg.type === 'LOCATE_GRID' && typeof msg.grid === 'string') {
                 // console.log('Received LOCATE_GRID:', msg.grid);
                 locateGrid(msg.grid);
-            } else if (msg && msg.type === 'DISPLAY_ALL_QSOS' && msg.grids) {
+            } else if (msg && msg.type === 'DISPLAY_ALL_QSOS' && Array.isArray(msg.grids)) {
                 // console.log('Received DISPLAY_ALL_QSOS:', msg.grids);
                 displayAllQsos(msg.grids);
-            } else if (msg && msg.type === 'HIGHLIGHT_QSO' && msg.grid) {
+            } else if (msg && msg.type === 'HIGHLIGHT_QSO' && typeof msg.grid === 'string') {
                 // console.log('Received HIGHLIGHT_QSO:', msg.grid, msg.callsign);
                 highlightQso(msg.grid, msg.callsign);
             }
@@ -161,13 +196,7 @@ function locateGrid(grid) {
     qsoRectanglesLayer.clearLayers();
     highlightedMarker = null;
 
-    const popupContent = `
-        <div style="min-width:120px">
-            <div style="font-size:16px; font-weight:bold; color:#4dabf7; margin-bottom:5px; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:3px;">
-                ${data.grid}
-            </div>
-        </div>
-    `;
+    const popupContent = createPopupContent(data.grid);
 
     // 绘制网格边界
     currentGridLayer = L.rectangle(data.bounds, {
@@ -207,7 +236,7 @@ async function resolveLocationText(grid, center) {
             type: 'LOCATION_TEXT',
             grid: grid,
             text: gridLocationCache.get(grid)
-        }, '*');
+        }, getParentTargetOrigin());
         return;
     }
     try {
@@ -218,20 +247,20 @@ async function resolveLocationText(grid, center) {
             type: 'LOCATION_TEXT',
             grid: grid,
             text: finalText
-        }, '*');
+        }, getParentTargetOrigin());
     } catch (e) {
         window.parent.postMessage({
             type: 'LOCATION_TEXT',
             grid: grid,
             text: `网格 ${grid}`
-        }, '*');
+        }, getParentTargetOrigin());
     }
 }
 
 // 显示所有QSO
 function displayAllQsos(qsos) {
     // console.log('Displaying QSOs on map:', qsos);
-    currentQsos = qsos;
+    currentQsos = Array.isArray(qsos) ? qsos : [];
 
     // 清除之前的标记
     if (currentGridLayer) map.removeLayer(currentGridLayer);
@@ -239,7 +268,7 @@ function displayAllQsos(qsos) {
     qsoRectanglesLayer.clearLayers();
     highlightedMarker = null;
 
-    if (!qsos || qsos.length === 0) {
+    if (!Array.isArray(qsos) || qsos.length === 0) {
         const gridEl = document.getElementById('currentGrid');
         if (gridEl) gridEl.textContent = '0';
         return;
@@ -275,16 +304,7 @@ function displayAllQsos(qsos) {
             return;
         }
 
-        const popupContent = `
-            <div style="min-width:120px">
-                <div style="font-size:16px; font-weight:bold; color:#4dabf7; margin-bottom:5px; border-bottom:1px solid rgba(255,255,255,0.2); padding-bottom:3px;">
-                    ${qso.callsign}
-                </div>
-                <div style="font-size:12px; color:#e0e0e0; margin-bottom:3px;">
-                    <strong>Grid:</strong> ${qso.grid}
-                </div>
-            </div>
-        `;
+        const popupContent = createPopupContent(qso.callsign, qso.grid);
 
         const marker = L.circleMarker(data.center, {
             radius: 6,
