@@ -53,6 +53,7 @@ test('primary controls use stable vector icons and accessible labels', () => {
     const landing = read('www/index.html');
     const mobile = read('www/mobileindex.html');
     const app = read('www/js/core/app.js');
+    const ui = read('www/js/ui/ui.js');
     const unreliableGlyphs = ['📻', '🗺️', '💻', '📱', '🌓', '🌙', '☀️', '★', '☆', '⚙', '⛶', '✕'];
 
     for (const glyph of unreliableGlyphs) {
@@ -71,6 +72,11 @@ test('primary controls use stable vector icons and accessible labels', () => {
     assert.doesNotMatch(desktop, /class="brand app-brand"/);
     assert.doesNotMatch(desktop, /app-brand::before/);
     assert.match(desktop, /<span>FMO CONTROLLER<\/span>/);
+    assert.match(desktop, /id="btn-prev"[\s\S]+id="btn-play"[\s\S]+id="btn-next"[\s\S]+id="btn-record"/);
+    assert.match(desktop, /class="media-control-btn media-control-primary"/);
+    assert.match(desktop, /local-mute-icon-sound/);
+    assert.match(desktop, /local-mute-icon-muted/);
+    assert.doesNotMatch(ui, /\/\/ Play icon \(Green\)/);
 });
 
 test('maintainer and original attribution stay distinct', () => {

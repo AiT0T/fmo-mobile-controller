@@ -118,21 +118,19 @@
 
     <!-- 控制区：播放、录音、台站切换、音量 -->
     <div class="controls-area">
-        <!-- 播放器控制：包含播放/录音/上下台切换 -->
-        <div class="control-btn-group">
-            <button type="button" id="btn-play" class="btn-rect-lg" title="播放或暂停" aria-label="播放或暂停">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <!-- 紧凑媒体控制：主播放居中，录音作为独立次级操作 -->
+        <div class="control-btn-group" role="group" aria-label="媒体播放控制">
+            <button type="button" id="btn-prev" class="media-control-btn media-control-secondary" title="上一台" aria-label="上一台">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
             </button>
-            <!-- 录音按钮：中间图标为圆点 -->
-            <button type="button" id="btn-record" class="btn-rect-lg btn-record" title="开始或停止录音" aria-label="开始或停止录音">
-                <div class="icon"></div>
+            <button type="button" id="btn-play" class="media-control-btn media-control-primary" title="播放或暂停" aria-label="播放或暂停">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
             </button>
-
-            <button type="button" id="btn-prev" class="btn-rect-lg" title="上一台" aria-label="上一台">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            <button type="button" id="btn-next" class="media-control-btn media-control-secondary" title="下一台" aria-label="下一台">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
             </button>
-            <button type="button" id="btn-next" class="btn-rect-lg" title="下一台" aria-label="下一台">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            <button type="button" id="btn-record" class="media-control-btn media-control-record" title="开始或停止录音" aria-label="开始或停止录音">
+                <span class="record-dot" aria-hidden="true"></span>
             </button>
         </div>
 
@@ -152,8 +150,13 @@
             </div>
             <div class="vol-value-text" id="vol-value-text">100%</div>
             <!-- Local Audio Mute Toggle -->
-            <button type="button" class="local-mute-toggle inactive" id="local-mute-toggle" title="切换本地静音" aria-label="切换本地静音" aria-pressed="false">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <button type="button" class="local-mute-toggle inactive" id="local-mute-toggle" title="开启本地静音" aria-label="开启本地静音" aria-pressed="false">
+                <svg class="local-mute-icon local-mute-icon-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 5 6.5 9H3v6h3.5l4.5 4V5Z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/>
+                </svg>
+                <svg class="local-mute-icon local-mute-icon-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M11 5 6.5 9H3v6h3.5l4.5 4V5Z"/><path d="m16 9 5 6M21 9l-5 6"/>
+                </svg>
             </button>
         </div>
 
