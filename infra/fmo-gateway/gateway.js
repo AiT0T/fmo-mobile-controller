@@ -13,7 +13,7 @@ const config = {
     passwordSalt: process.env.GATEWAY_PASSWORD_SALT || '',
     passwordHash: process.env.GATEWAY_PASSWORD_HASH || '',
     sessionSecret: process.env.GATEWAY_SESSION_SECRET || '',
-    sessionMaxAge: Number(process.env.GATEWAY_SESSION_MAX_AGE || 2592000)
+    sessionMaxAge: Number(process.env.GATEWAY_SESSION_MAX_AGE || 34560000)
 };
 
 const cookieName = '__Host-fmo_session';
@@ -44,6 +44,10 @@ function passwordMatches(password) {
 
 function expectedSessionToken() {
     return crypto.createHmac('sha256', config.sessionSecret).update('fmo-gateway-session-v1').digest('hex');
+}
+
+function sessionCookie() {
+    return `${cookieName}=${expectedSessionToken()}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${config.sessionMaxAge}`;
 }
 
 function parseCookies(header = '') {
@@ -199,13 +203,16 @@ const server = http.createServer(async (req, res) => {
         return;
     }
     if (req.method === 'GET' && requestUrl.pathname === '/auth/status') {
-        sendJson(req, res, isAuthenticated(req) ? 200 : 401, { authenticated: isAuthenticated(req) });
+        const authenticated = isAuthenticated(req);
+        if (authenticated) res.setHeader('Set-Cookie', sessionCookie());
+        sendJson(req, res, authenticated ? 200 : 401, { authenticated });
         return;
     }
     if (req.method === 'GET' && requestUrl.pathname === '/') {
         const returnOrigin = validatedReturnOrigin(requestUrl.searchParams.get('return_origin') || '');
         if (isAuthenticated(req)) {
             addSecurityHeaders(res);
+            res.setHeader('Set-Cookie', sessionCookie());
             res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end(authorizedPage(returnOrigin));
             return;
@@ -221,8 +228,7 @@ const server = http.createServer(async (req, res) => {
                 writeLoginPage(res, 401, returnOrigin, '密码不正确，请重试。');
                 return;
             }
-            const cookie = `${cookieName}=${expectedSessionToken()}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${config.sessionMaxAge}`;
-            res.writeHead(303, { 'Set-Cookie': cookie, Location: `/?return_origin=${encodeURIComponent(returnOrigin)}`, 'Cache-Control': 'no-store' });
+            res.writeHead(303, { 'Set-Cookie': sessionCookie(), Location: `/?return_origin=${encodeURIComponent(returnOrigin)}`, 'Cache-Control': 'no-store' });
             res.end();
         } catch {
             writeLoginPage(res, 400, '', '请求无效，请重试。');

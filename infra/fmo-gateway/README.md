@@ -14,3 +14,8 @@ node -e "const c=require('node:crypto'),p=process.argv[1],s=c.randomBytes(16).to
 Copy `.env.example` to `.env`, insert the tunnel token, and replace the three
 `CHANGE_ME` values in `compose.yaml` with the generated salt, hash, and session secret.
 The production deployment must not publish port 8080 to the LAN or Internet.
+
+The login cookie uses Chrome's practical maximum lifetime of 400 days and is
+renewed whenever the authenticated gateway page is opened. Regular users do
+not need to enter the password again unless cookies are cleared or the gateway
+session secret is rotated.

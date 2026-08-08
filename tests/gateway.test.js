@@ -109,7 +109,14 @@ test('gateway authenticates HTTP and protects the three WebSocket paths', async 
     assert.match(setCookie, /HttpOnly/);
     assert.match(setCookie, /Secure/);
     assert.match(setCookie, /SameSite=Lax/);
+    assert.match(setCookie, /Max-Age=34560000/);
     const cookie = setCookie.split(';', 1)[0];
+
+    const renewed = await fetch(`http://127.0.0.1:${gatewayPort}/`, {
+        headers: { Cookie: cookie }
+    });
+    assert.equal(renewed.status, 200);
+    assert.match(renewed.headers.get('set-cookie'), /Max-Age=34560000/);
 
     const allowed = await rawRequest(gatewayPort,
         'GET /ws HTTP/1.1\r\nHost: gateway.test\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Key: test\r\nCookie: ' + cookie + '\r\n\r\n');
@@ -125,4 +132,3 @@ test('gateway authenticates HTTP and protects the three WebSocket paths', async 
         'GET /admin HTTP/1.1\r\nHost: gateway.test\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nCookie: ' + cookie + '\r\n\r\n');
     assert.match(wrongPath, /^HTTP\/1\.1 404 Not Found/);
 });
-

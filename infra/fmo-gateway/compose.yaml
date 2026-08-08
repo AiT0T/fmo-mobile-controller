@@ -12,6 +12,7 @@ services:
       GATEWAY_PASSWORD_SALT: "CHANGE_ME"
       GATEWAY_PASSWORD_HASH: "CHANGE_ME"
       GATEWAY_SESSION_SECRET: "CHANGE_ME"
+      GATEWAY_SESSION_MAX_AGE: "34560000"
     volumes:
       - ./gateway.js:/app/gateway.js:ro
     healthcheck:
@@ -27,4 +28,3 @@ services:
     depends_on:
       gateway:
         condition: service_healthy
-
