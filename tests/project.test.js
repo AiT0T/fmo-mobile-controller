@@ -48,12 +48,62 @@ test('current UI paths avoid dynamic HTML injection and wildcard iframe messages
     assert.doesNotMatch(map, /const popupContent\s*=\s*`/);
 });
 
+test('primary controls use stable vector icons and accessible labels', () => {
+    const desktop = read('www/pcindex.html');
+    const landing = read('www/index.html');
+    const mobile = read('www/mobileindex.html');
+    const app = read('www/js/core/app.js');
+    const unreliableGlyphs = ['📻', '🗺️', '💻', '📱', '🌓', '🌙', '☀️', '★', '☆', '⚙', '⛶', '✕'];
+
+    for (const glyph of unreliableGlyphs) {
+        assert.doesNotMatch(`${desktop}\n${landing}\n${mobile}`, new RegExp(glyph, 'u'));
+    }
+    assert.doesNotMatch(desktop, /M3 16v3a2 2 0 0 0 2-2h3/);
+    assert.match(desktop, /id="qso-badge"[^>]+aria-label=/);
+    assert.match(desktop, /id="btn-settings-toggle"[^>]+aria-expanded="false"/);
+    assert.match(desktop, /id="btn-maximize"[^>]+data-fullscreen="false"/);
+    assert.match(desktop, /id="btn-theme"[^>]+aria-label=/);
+    assert.match(app, /fullscreenchange/);
+    assert.match(app, /dataset\.fullscreen/);
+    assert.ok(fs.existsSync(path.join(ROOT, 'www/favicon.svg')));
+});
+
+test('maintainer and original attribution stay distinct', () => {
+    const pkg = JSON.parse(read('cordova_app/package.json'));
+    const config = read('cordova_app/config.xml');
+    const desktop = read('www/pcindex.html');
+    const readme = read('README.md');
+
+    assert.equal(pkg.author, 'BA8AKA');
+    assert.match(config, /<author[^>]*>BA8AKA<\/author>/);
+    assert.match(desktop, /二次开发与维护/);
+    assert.match(desktop, /原始设计与开发/);
+    assert.match(desktop, /BG5EIT/);
+    assert.match(desktop, /github\.com\/niufox\/fmo-mobile-controller/);
+    assert.match(readme, /当前二次开发与维护：\*\*BA8AKA\*\*/);
+    assert.match(readme, /原始设计与开发：\*\*BG5EIT\*\*/);
+});
+
 test('mobile inline module parses as JavaScript', () => {
     const html = read('www/mobileindex.html');
     const scripts = [...html.matchAll(/<script\s+type="module"[^>]*>([\s\S]*?)<\/script>/gi)];
     assert.ok(scripts.length > 0, 'mobile module script was not found');
 
     const tempFile = path.join(os.tmpdir(), `fmo-mobile-${process.pid}.mjs`);
+    fs.writeFileSync(tempFile, scripts.at(-1)[1], 'utf8');
+    try {
+        execFileSync(process.execPath, ['--check', tempFile], { stdio: 'pipe' });
+    } finally {
+        fs.rmSync(tempFile, { force: true });
+    }
+});
+
+test('landing page inline script parses as JavaScript', () => {
+    const html = read('www/index.html');
+    const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
+    assert.ok(scripts.length > 0, 'landing page script was not found');
+
+    const tempFile = path.join(os.tmpdir(), `fmo-landing-${process.pid}.js`);
     fs.writeFileSync(tempFile, scripts.at(-1)[1], 'utf8');
     try {
         execFileSync(process.execPath, ['--check', tempFile], { stdio: 'pipe' });

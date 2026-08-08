@@ -13,7 +13,7 @@
   "keywords": [
     "ecosystem:cordova"
   ],
-  "author": "FMO Team",
+  "author": "BA8AKA",
   "license": "UNLICENSED",
   "devDependencies": {
     "cordova-android": "^14.0.1",

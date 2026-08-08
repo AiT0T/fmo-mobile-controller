@@ -398,8 +398,8 @@
             background: transparent;
             border: 1px solid var(--border-color); /* 保持微妙边框 */
             color: var(--accent-cyan); /* 统一主题色 */
-            width: 28px; /* 缩小尺寸 */
-            height: 28px;
+            width: 32px;
+            height: 32px;
             border-radius: 6px; /* 稍微减小圆角 */
             display: flex;
             justify-content: center;
@@ -408,10 +408,23 @@
             padding: 0;
         }
         .theme-btn svg {
-            width: 16px;
-            height: 16px;
+            width: 18px;
+            height: 18px;
+            display: block;
         }
-        .theme-btn:active { background: rgba(255,255,255,0.1); }
+        .theme-btn:hover { background: rgba(255,255,255,0.06); border-color: currentColor; }
+        .theme-btn:active { background: rgba(255,255,255,0.1); transform: scale(0.96); }
+        .theme-btn:focus-visible,
+        .qso-count-badge:focus-visible,
+        .btn-icon:focus-visible,
+        .footer-credit-btn:focus-visible {
+            outline: 2px solid var(--accent-cyan);
+            outline-offset: 2px;
+        }
+        .ui-icon { display: block; shape-rendering: geometricPrecision; }
+        #btn-maximize .icon-exit-fullscreen { display: none; }
+        #btn-maximize[data-fullscreen="true"] .icon-enter-fullscreen { display: none; }
+        #btn-maximize[data-fullscreen="true"] .icon-exit-fullscreen { display: block; }
 
         .status-indicators {
             display: flex;
@@ -585,13 +598,25 @@
 
         /* 星星图标样式 */
         .star-icon {
-            font-size: 14px;
             margin-right: 4px;
             margin-bottom: 0;
             display: inline-block;
             vertical-align: middle;
             color: #FFD700; /* 金色 */
         }
+        .star-icon svg { width: 14px; height: 14px; display: block; }
+
+        .device-del {
+            appearance: none;
+            border: 0;
+            background: transparent;
+            color: inherit;
+            padding: 2px;
+            margin-left: 4px;
+            cursor: pointer;
+            line-height: 0;
+        }
+        .device-del svg { width: 14px; height: 14px; display: block; }
         
         .star-icon.solid {
             color: #FFD700;
@@ -862,6 +887,8 @@
             border-radius: 4px;
             transition: all 0.2s;
             border: 1px solid transparent;
+            padding: 0;
+            font: inherit;
         }
         .local-mute-toggle.active { /* 静音开启 (红色) */
             background-color: rgba(255, 69, 58, 0.2);
@@ -1136,8 +1163,11 @@
         }
         
         .modal-header h3 { margin: 0; color: #e0e0e0; font-size: 1.5rem; font-weight: bold; }
-        .btn-icon { background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; padding: 0 5px; transition: color 0.2s; }
+        .btn-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 6px; color: var(--text-muted); cursor: pointer; padding: 0; transition: color 0.2s, background 0.2s; }
+        .btn-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
         .btn-icon:hover { color: #fff; }
+        .btn-icon:active { background: rgba(255,255,255,0.08); }
+        .inline-link-icon { width: 16px; height: 16px; margin-right: 5px; flex: 0 0 auto; }
 
         /* Split Layout */
         .modal-body-split {
@@ -1266,12 +1296,13 @@
             font-size: 0.8rem;
             background: transparent;
             padding: 0 8px;
-            height: 28px; /* 统一高度 */
+            height: 32px;
             border-radius: 6px; /* 统一圆角 */
             border: 1px solid var(--border-color); /* 统一边框 */
             cursor: pointer; /* 可点击 */
             min-width: 40px; /* 保证最小宽度 */
             transition: all 0.2s ease;
+            font-family: inherit;
         }
         .qso-count-badge:active {
             transform: scale(0.95);
@@ -1283,6 +1314,29 @@
             fill: currentColor; /* 实心 */
             stroke: currentColor; /* 跟随文字颜色 */
             stroke-width: 2;
+        }
+
+        .qso-map-panel iframe { border: 0; }
+
+        .footer-credit-btn {
+            appearance: none;
+            border: 0;
+            background: transparent;
+            color: var(--accent-magenta);
+            font: inherit;
+            font-weight: 700;
+            padding: 0;
+            cursor: pointer;
+        }
+        .footer-credit-btn:hover { text-decoration: underline; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+                transition-duration: 0.01ms !important;
+            }
         }
 
         /* Station Modal - Bottom Sheet Style for iOS */

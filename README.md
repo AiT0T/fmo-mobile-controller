@@ -1,12 +1,15 @@
 # FMO Mobile Controller
 
+> 当前二次开发与维护：**BA8AKA**<br>
+> 原始设计与开发：**BG5EIT**<br>
+> 上游仓库维护：[`niufox/fmo-mobile-controller`](https://github.com/niufox/fmo-mobile-controller)<br>
+> 项目贡献：BG9JYT、BH6RGQ、BG4LLK
+
 FMO Mobile Controller 是一个基于 Web 技术构建的现代化移动端控制台，专为 FMO 音频系统设计。它提供实时音频流播放、可视化频谱分析、远程设备控制以及 QSO 日志地图展示功能。
 
 （单文件维护起来太累了，毕竟ai写，小功能都要从头读一遍，token消耗量惊人。。。穷了啊）
 
-感谢贡献者：BG9JYT\BH6RGQ\BG4LLK
-
-本项目采用响应式设计，既可直接在浏览器中运行，也支持通过 Cordova 打包为 Android/iOS 原生应用。
+本项目采用响应式设计，既可直接在浏览器中运行，也支持通过 Cordova 打包为 Android 应用。
 演示网站：http://180.76.54.163
 
 
@@ -42,44 +45,31 @@ www/
 │   ├── main.css        # 主应用样式（包含主题定义）
 │   └── map.css         # 地图模块样式
 ├── js/                 # 核心逻辑
-│   ├── app.js          # 应用入口与主流程控制
-│   ├── network.js      # WebSocket 客户端 (ControlClient, EventsClient)
-│   ├── audio.js        # 音频处理引擎
-│   ├── visualizer.js   # Canvas 可视化渲染器
-│   ├── connectionManager.js # 连接池与并发控制
-│   ├── ui.js           # UI 组件 (VolumeSlider, CallsignTicker 等)
-│   ├── map.js          # 地图交互逻辑
-│   ├── utils.js        # 工具函数
+│   ├── core/           # 应用入口、网络、音频与连接管理
+│   ├── ui/             # UI 组件与地图交互
+│   ├── modules/        # 可视化渲染模块
+│   ├── utils/          # 通用工具
 │   └── api3.0/         # 兼容性 API 模块
-├── index.html          # 主界面入口
+├── index.html          # 版本选择页
+├── pcindex.html        # 桌面端控制台
+├── mobileindex.html    # 移动端控制台
 └── map.html            # 地图子页面
 ```
 
 ## 🚀 快速开始
 
 ### 1. 浏览器运行
-本项目为纯静态 Web 应用，无需复杂的构建过程。
-直接使用 HTTP 服务器部署 `www` 目录即可：
+本项目为纯静态 Web 应用，无需安装依赖。在仓库根目录运行：
 
-```bash
-# 使用 Python 快速启动
-cd www
-python3 -m http.server 8000
-# 访问 http://localhost:8000
+```powershell
+node preview.js
+# 访问 http://localhost:8080
 ```
+
+同一 Wi-Fi 下的手机预览使用 `node preview.js --lan`。完整说明见 [BUILDING.md](BUILDING.md)。
 
 ### 2. Cordova 打包 (可选)
-如果需要构建移动端 App：
-
-```bash
-# 添加平台
-cordova platform add android
-cordova platform add ios
-
-# 构建
-cordova build android
-cordova build ios
-```
+Android 构建使用 `node build.js`，环境要求和产物位置见 [BUILDING.md](BUILDING.md)。
 
 ## 🛠️ 技术栈
 
@@ -104,3 +94,5 @@ cordova build ios
 
 
 © 2024-2026 FMO Project. All Rights Reserved.
+
+二次开发保留原始设计、上游仓库和贡献者署名；项目未提供明确的开源许可证，请勿擅自用于商业用途或移除原创署名。

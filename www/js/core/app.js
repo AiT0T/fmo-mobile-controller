@@ -244,7 +244,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 0.1 设置开关
     ui.btnSettingsToggle.addEventListener('click', () => {
-        ui.settingsArea.classList.toggle('open');
+        const isOpen = ui.settingsArea.classList.toggle('open');
+        ui.btnSettingsToggle.setAttribute('aria-expanded', String(isOpen));
+        ui.btnSettingsToggle.setAttribute('aria-label', isOpen ? '关闭设置' : '打开设置');
+        ui.btnSettingsToggle.title = isOpen ? '关闭设置' : '打开设置';
     });
 
 
@@ -395,26 +398,39 @@ document.addEventListener('DOMContentLoaded', () => {
     // 最大化按钮逻辑
     const btnMaximize = document.getElementById('btn-maximize');
     if (btnMaximize) {
-        btnMaximize.addEventListener('click', () => {
+        const getFullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+        const updateFullscreenButton = () => {
+            const isFullscreen = Boolean(getFullscreenElement());
+            const label = isFullscreen ? '退出全屏' : '进入全屏';
+            btnMaximize.dataset.fullscreen = String(isFullscreen);
+            btnMaximize.setAttribute('aria-pressed', String(isFullscreen));
+            btnMaximize.setAttribute('aria-label', label);
+            btnMaximize.title = label;
+        };
+
+        btnMaximize.addEventListener('click', async () => {
             const elem = document.documentElement;
-            if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.msFullscreenElement) {
-                if (elem.requestFullscreen) {
-                    elem.requestFullscreen();
-                } else if (elem.webkitRequestFullscreen) { /* Safari */
-                    elem.webkitRequestFullscreen();
-                } else if (elem.msRequestFullscreen) { /* IE11 */
-                    elem.msRequestFullscreen();
+            try {
+                if (!getFullscreenElement()) {
+                    if (elem.requestFullscreen) {
+                        await elem.requestFullscreen();
+                    } else if (elem.webkitRequestFullscreen) {
+                        elem.webkitRequestFullscreen();
+                    }
                 }
-            } else {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen();
-                } else if (document.webkitExitFullscreen) { /* Safari */
+                else if (document.exitFullscreen) {
+                    await document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
                     document.webkitExitFullscreen();
-                } else if (document.msExitFullscreen) { /* IE11 */
-                    document.msExitFullscreen();
                 }
+            } catch (error) {
+                console.warn('[Fullscreen] Request failed:', error);
             }
         });
+
+        document.addEventListener('fullscreenchange', updateFullscreenButton);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+        updateFullscreenButton();
     }
 
     // 5. 录音控制：开始/停止录音，导出为 WAV
@@ -807,9 +823,16 @@ document.addEventListener('DOMContentLoaded', () => {
     let eggTimer = null;
     const statusIndicators = document.querySelector('.status-indicators');
     const creditsModal = document.getElementById('credits-modal');
+    const btnCreditsOpen = document.getElementById('btn-credits-open');
     const btnCreditsClose = document.getElementById('btn-credits-close');
 
-    if (statusIndicators && creditsModal && btnCreditsClose) {
+    if (creditsModal && btnCreditsClose) {
+        const showCredits = () => creditsModal.classList.add('show');
+        const hideCredits = () => creditsModal.classList.remove('show');
+
+        if (btnCreditsOpen) btnCreditsOpen.addEventListener('click', showCredits);
+
+        if (statusIndicators) {
         statusIndicators.addEventListener('click', (e) => {
             if (eggClicks === 0) {
                 // 第一次点击，启动计时器
@@ -825,19 +848,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 // 触发彩蛋
                 if (eggTimer) clearTimeout(eggTimer);
                 eggClicks = 0;
-                creditsModal.classList.add('show');
+                showCredits();
             }
         });
+        }
 
-        btnCreditsClose.addEventListener('click', () => {
-            creditsModal.classList.remove('show');
-        });
+        btnCreditsClose.addEventListener('click', hideCredits);
 
         // 点击遮罩关闭
         creditsModal.addEventListener('click', (e) => {
             if (e.target === creditsModal) {
-                creditsModal.classList.remove('show');
+                hideCredits();
             }
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && creditsModal.classList.contains('show')) hideCredits();
         });
     }
 
